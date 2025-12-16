@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import Header from './components/Header';
 import TabNavigation from './components/TabNavigation';
 import GuestsTab from './components/GuestsTab';
@@ -11,14 +11,17 @@ import { autoAssignSeats } from './utils/seatingAlgorithm';
 import { colors, fonts } from './styles/theme';
 import './styles/fonts.css';
 
+const STORAGE_KEY = 'wedding-seating-data';
+const DEFAULT_TABLES = [
+  { id: 1, name: 'Table 1', capacity: 8, guests: [] },
+  { id: 2, name: 'Table 2', capacity: 8, guests: [] },
+  { id: 3, name: 'Table 3', capacity: 8, guests: [] },
+];
+
 export default function App() {
   // State management
   const [guests, setGuests] = useState([]);
-  const [tables, setTables] = useState([
-    { id: 1, name: 'Table 1', capacity: 8, guests: [] },
-    { id: 2, name: 'Table 2', capacity: 8, guests: [] },
-    { id: 3, name: 'Table 3', capacity: 8, guests: [] },
-  ]);
+  const [tables, setTables] = useState(DEFAULT_TABLES);
   const [rules, setRules] = useState([]);
   const [activeTab, setActiveTab] = useState('guests');
   const [assignmentLog, setAssignmentLog] = useState([]);
@@ -42,7 +45,82 @@ export default function App() {
   const [nameColumn, setNameColumn] = useState(0);
   const fileInputRef = useRef(null);
 
-  // Guest management
+  // Drag and drop state
+  const [draggedGuest, setDraggedGuest] = useState(null);
+
+  // Track if we've already loaded data to avoid re-loading
+  const hasLoadedData = useRef(false);
+
+  // Load data from localStorage on mount
+  useEffect(() => {
+    if (!hasLoadedData.current) {
+      hasLoadedData.current = true;
+      const savedData = localStorage.getItem(STORAGE_KEY);
+      if (savedData) {
+        try {
+          const parsed = JSON.parse(savedData);
+          const { guests: savedGuests, tables: savedTables, rules: savedRules } = parsed;
+          // Initialize with saved data if available
+          // The ref guard prevents cascading renders, so setState here is safe
+          // eslint-disable-next-line react-hooks/set-state-in-effect
+          if (savedGuests?.length > 0) setGuests(savedGuests);
+          // eslint-disable-next-line react-hooks/set-state-in-effect
+          if (savedTables?.length > 0) setTables(savedTables);
+          // eslint-disable-next-line react-hooks/set-state-in-effect
+          if (savedRules?.length > 0) setRules(savedRules);
+        } catch (error) {
+          console.error('Error loading saved data:', error);
+        }
+      }
+    }
+  }, []);
+
+  // Save data to localStorage whenever it changes
+  useEffect(() => {
+    const dataToSave = { guests, tables, rules };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(dataToSave));
+  }, [guests, tables, rules]);
+
+  // Export data as CSV for Google Sheets
+  const exportToCSV = () => {
+    const csv = [
+      ['Guest Name', 'Table Number', 'Rule Type', 'Related To'],
+      ...guests.map(guest => {
+        const table = tables.find(t => t.guests.includes(guest.id));
+        const relatedRules = rules.filter(r => r.person1 === guest.id || r.person2 === guest.id);
+        const ruleText = relatedRules.map(r => {
+          const otherPerson = r.person1 === guest.id ? r.person2 : r.person1;
+          return `${r.type === 'do' ? 'Sit with' : 'Avoid'}: ${getGuestName(otherPerson)}`;
+        }).join(' | ');
+
+        return [
+          guest.name,
+          table ? table.name : 'Unassigned',
+          ruleText || 'No rules',
+          ''
+        ];
+      })
+    ];
+    const csvContent = csv.map(row => row.map(cell => `"${cell}"`).join(',')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `wedding-seating-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+  };
+
+  // Reset all data
+  const resetAllData = () => {
+    if (window.confirm('Are you sure you want to reset all data? This cannot be undone.')) {
+      setGuests([]);
+      setTables(DEFAULT_TABLES);
+      setRules([]);
+      setAssignmentLog([]);
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  };
   const addGuest = () => {
     if (newGuestName.trim()) {
       setGuests([...guests, { id: Date.now(), name: newGuestName.trim() }]);
@@ -160,6 +238,42 @@ export default function App() {
     setAssignmentLog([]);
   };
 
+  // Drag and drop functions
+  const handleStartDrag = (guestId) => {
+    setDraggedGuest(guestId);
+  };
+
+  const handleDropOnTable = (tableId) => {
+    if (!draggedGuest) return;
+
+    // Check if guest is already assigned to another table
+    const existingTable = tables.find(t => t.guests.includes(draggedGuest));
+    if (existingTable) {
+      setTables(tables.map(t =>
+        t.id === existingTable.id
+          ? { ...t, guests: t.guests.filter(g => g !== draggedGuest) }
+          : t
+      ));
+    }
+
+    // Add guest to the target table if there's space
+    const targetTable = tables.find(t => t.id === tableId);
+    if (targetTable && targetTable.guests.length < targetTable.capacity) {
+      setTables(tables.map(t =>
+        t.id === tableId && !t.guests.includes(draggedGuest)
+          ? { ...t, guests: [...t.guests, draggedGuest] }
+          : t
+      ));
+    }
+
+    setDraggedGuest(null);
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+  };
+
   const unassignedGuests = guests.filter(g =>
     !tables.some(t => t.guests.includes(g.id))
   );
@@ -171,7 +285,10 @@ export default function App() {
       fontFamily: fonts.body,
       padding: '24px',
     }}>
-      <Header />
+      <Header
+        onExportCSV={exportToCSV}
+        onReset={resetAllData}
+      />
 
       <TabNavigation
         activeTab={activeTab}
@@ -226,6 +343,10 @@ export default function App() {
             unassignedGuests={unassignedGuests}
             onAutoAssign={handleAutoAssign}
             onClearAssignments={clearAssignments}
+            onStartDrag={handleStartDrag}
+            onDropOnTable={handleDropOnTable}
+            onDragOver={handleDragOver}
+            draggedGuest={draggedGuest}
             getGuestName={getGuestName}
           />
         )}

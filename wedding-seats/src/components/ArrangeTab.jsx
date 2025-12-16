@@ -9,7 +9,10 @@ export default function ArrangeTab({
     unassignedGuests,
     onAutoAssign,
     onClearAssignments,
-    getGuestName,
+    onStartDrag,
+    onDropOnTable,
+    onDragOver,
+    draggedGuest,
 }) {
     return (
         <div>
@@ -112,17 +115,29 @@ export default function ArrangeTab({
                     }}>
                         Unassigned Guests ({unassignedGuests.length})
                     </h3>
+                    <p style={{ color: colors.text.muted, fontSize: '13px', margin: '0 0 12px 0' }}>
+                        Drag guests to tables to assign them
+                    </p>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                         {unassignedGuests.map(g => (
                             <span
                                 key={g.id}
+                                draggable
+                                onDragStart={() => onStartDrag(g.id)}
                                 style={{
-                                    padding: '8px 14px',
-                                    background: '#fff',
+                                    padding: '10px 16px',
+                                    background: draggedGuest === g.id ? 'rgba(122,138,106,0.3)' : '#fff',
                                     borderRadius: borderRadius.pill,
                                     fontSize: '14px',
+                                    fontWeight: 500,
                                     color: colors.text.primary,
-                                    border: '1px solid #e0c8c8',
+                                    border: draggedGuest === g.id
+                                        ? `2px solid ${colors.secondary.main}`
+                                        : '1px solid #e0c8c8',
+                                    cursor: 'grab',
+                                    userSelect: 'none',
+                                    transition: 'all 0.2s',
+                                    opacity: draggedGuest === g.id ? 0.7 : 1,
                                 }}
                             >
                                 {g.name}
@@ -143,7 +158,9 @@ export default function ArrangeTab({
                         key={table.id}
                         table={table}
                         guests={guests}
-                        getGuestName={getGuestName}
+                        onDragOver={onDragOver}
+                        onDrop={() => onDropOnTable(table.id)}
+                        draggedGuest={draggedGuest}
                     />
                 ))}
             </div>
@@ -166,15 +183,23 @@ export default function ArrangeTab({
     );
 }
 
-function TableCard({ table, guests, getGuestName }) {
+function TableCard({ table, guests, onDragOver, onDrop, draggedGuest }) {
     return (
-        <div style={{
-            background: 'rgba(255,255,255,0.9)',
-            borderRadius: borderRadius.large,
-            padding: '24px',
-            boxShadow: shadows.card,
-            border: `2px solid ${colors.border.main}`,
-        }}>
+        <div
+            onDragOver={onDragOver}
+            onDrop={onDrop}
+            style={{
+                background: draggedGuest ? 'rgba(122,138,106,0.1)' : 'rgba(255,255,255,0.9)',
+                borderRadius: borderRadius.large,
+                padding: '24px',
+                boxShadow: shadows.card,
+                border: draggedGuest
+                    ? `2px solid ${colors.secondary.main}`
+                    : `2px solid ${colors.border.main}`,
+                transition: 'all 0.2s',
+                cursor: draggedGuest ? 'pointer' : 'default',
+            }}
+        >
             <div style={{
                 display: 'flex',
                 justifyContent: 'space-between',

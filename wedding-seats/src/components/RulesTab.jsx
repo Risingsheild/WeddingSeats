@@ -162,57 +162,92 @@ export default function RulesTab({
                 </button>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {rules.map(rule => (
-                    <div
-                        key={rule.id}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            padding: '16px 20px',
-                            background: rule.type === 'do'
-                                ? 'linear-gradient(135deg, rgba(138,154,122,0.1) 0%, rgba(122,138,106,0.1) 100%)'
-                                : 'linear-gradient(135deg, rgba(201,160,160,0.1) 0%, rgba(184,144,144,0.1) 100%)',
-                            borderRadius: borderRadius.medium,
-                            border: `2px solid ${rule.type === 'do' ? '#c5d4b8' : '#e0c8c8'}`,
-                        }}
-                    >
-                        <div style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '12px',
-                            color: colors.text.primary,
-                        }}>
-                            {rule.type === 'do' ? (
-                                <Check size={20} style={{ color: colors.secondary.dark }} />
-                            ) : (
-                                <X size={20} style={{ color: colors.accent.redDark }} />
-                            )}
-                            <span style={{ fontWeight: 600 }}>{getGuestName(rule.person1)}</span>
-                            <span style={{ color: colors.text.muted, fontSize: '14px' }}>
-                                {rule.type === 'do' ? 'should sit with' : 'shouldn\'t sit with'}
-                            </span>
-                            <span style={{ fontWeight: 600 }}>{getGuestName(rule.person2)}</span>
-                        </div>
-                        <button
-                            onClick={() => onRemoveRule(rule.id)}
-                            style={{
-                                background: 'none',
-                                border: 'none',
-                                color: colors.accent.red,
-                                cursor: 'pointer',
-                                padding: '4px',
-                                display: 'flex',
-                            }}
-                        >
-                            <Trash2 size={16} />
-                        </button>
-                    </div>
-                ))}
-            </div>
+            {/* Rules grouped by person */}
+            {guests.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                    {guests.map(guest => {
+                        const guestRules = rules.filter(r => r.person1 === guest.id || r.person2 === guest.id);
+                        if (guestRules.length === 0) return null;
 
-            {rules.length === 0 && (
+                        return (
+                            <div key={guest.id}>
+                                <h3 style={{
+                                    fontFamily: fonts.heading,
+                                    fontSize: '16px',
+                                    color: colors.text.primary,
+                                    margin: '0 0 12px 0',
+                                    paddingBottom: '8px',
+                                    borderBottom: `2px solid ${colors.border.main}`,
+                                }}>
+                                    {guest.name}'s Rules
+                                </h3>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                    {guestRules.map(rule => (
+                                        <div
+                                            key={rule.id}
+                                            style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'space-between',
+                                                padding: '16px 20px',
+                                                background: rule.type === 'do'
+                                                    ? 'linear-gradient(135deg, rgba(138,154,122,0.1) 0%, rgba(122,138,106,0.1) 100%)'
+                                                    : 'linear-gradient(135deg, rgba(201,160,160,0.1) 0%, rgba(184,144,144,0.1) 100%)',
+                                                borderRadius: borderRadius.medium,
+                                                border: `2px solid ${rule.type === 'do' ? '#c5d4b8' : '#e0c8c8'}`,
+                                            }}
+                                        >
+                                            <div style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '12px',
+                                                color: colors.text.primary,
+                                                flex: 1,
+                                            }}>
+                                                {rule.type === 'do' ? (
+                                                    <Check size={20} style={{ color: colors.secondary.dark }} />
+                                                ) : (
+                                                    <X size={20} style={{ color: colors.accent.redDark }} />
+                                                )}
+                                                <span style={{ fontWeight: 600 }}>
+                                                    {rule.person1 === guest.id ? getGuestName(rule.person2) : getGuestName(rule.person1)}
+                                                </span>
+                                                <span style={{ color: colors.text.muted, fontSize: '14px' }}>
+                                                    {rule.type === 'do' ? 'should sit with' : 'shouldn\'t sit with'}
+                                                </span>
+                                            </div>
+                                            <button
+                                                onClick={() => onRemoveRule(rule.id)}
+                                                style={{
+                                                    background: 'none',
+                                                    border: 'none',
+                                                    color: colors.accent.red,
+                                                    cursor: 'pointer',
+                                                    padding: '4px',
+                                                    display: 'flex',
+                                                }}
+                                            >
+                                                <Trash2 size={16} />
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            ) : (
+                <div style={{
+                    textAlign: 'center',
+                    padding: '40px',
+                    color: colors.text.light,
+                    fontStyle: 'italic',
+                }}>
+                    No guests added yet. Add guests first to create rules!
+                </div>
+            )}
+
+            {guests.length > 0 && rules.length === 0 && (
                 <div style={{
                     textAlign: 'center',
                     padding: '40px',
